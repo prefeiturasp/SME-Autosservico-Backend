@@ -12,6 +12,11 @@ from psycopg.rows import dict_row
 _TENTATIVAS_PADRAO = 3
 _BACKOFF_BASE_SEGUNDOS = 0.5
 
+# Abaixo dos 30s do gunicorn e da task do BFF: o próprio PostgreSQL cancela
+# a consulta, em vez de ela seguir rodando no banco depois que o worker
+# morre.
+STATEMENT_TIMEOUT_MS = 20_000
+
 
 def _dsn_sem_parametros_quebrados(dsn: str) -> str:
     """Descarta da query string da DSN os parâmetros sem ``=``.
@@ -37,6 +42,9 @@ def executar_consulta_leitura(
 
     A sessão é aberta em ``read_only``: mesmo que o usuário do banco tenha
     permissão de escrita, o PostgreSQL recusa qualquer escrita.
+
+    Consulta cancelada pelo ``statement_timeout`` não é retentada: repetir
+    uma consulta lenta só dobraria a carga no banco.
     """
     ultimo_erro: psycopg.OperationalError | None = None
     for tentativa in range(1, tentativas + 1):
@@ -45,12 +53,15 @@ def executar_consulta_leitura(
                 psycopg.connect(
                     _dsn_sem_parametros_quebrados(connection_string),
                     row_factory=dict_row,
+                    options=f"-c statement_timeout={STATEMENT_TIMEOUT_MS}",
                 ) as conexao,
                 conexao.cursor() as cursor,
             ):
                 conexao.read_only = True
                 cursor.execute(query, params)
                 return cursor.fetchall()
+        except psycopg.errors.QueryCanceled:
+            raise
         except psycopg.OperationalError as erro:
             ultimo_erro = erro
             if tentativa < tentativas:

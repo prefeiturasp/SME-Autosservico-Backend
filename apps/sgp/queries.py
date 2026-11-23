@@ -50,25 +50,36 @@ where t.tipo_turma in (1, 2, 7)
 group by 1, 2
 """
 
+# Nota no bimestre e conselho na turma do aluno são só filtros: com join,
+# cada aluno se multiplicava pelas notas e por todos os conselhos que já
+# teve, e a query passava do timeout em produção. O bimestre vai sem
+# coalesce (o filtro só aceita 1 a 4) para o índice poder ser usado.
 CONSELHO_CLASSE_POR_DRE_SITUACAO = """
 select
     trim(replace(d.abreviacao, 'DRE -', '')) as dre,
     cccat.status as situacao,
     count(distinct cccat.aluno_codigo) as quantidade
 from consolidado_conselho_classe_aluno_turma cccat
-inner join consolidado_conselho_classe_aluno_turma_nota cccatn
-    on cccatn.consolidado_conselho_classe_aluno_turma_id = cccat.id
-inner join conselho_classe_aluno cca
-    on cca.aluno_codigo = cccat.aluno_codigo
-inner join conselho_classe cc on cc.id = cca.conselho_classe_id
-inner join fechamento_turma ft on ft.id = cc.fechamento_turma_id
-inner join turma t on t.id = ft.turma_id and cccat.turma_id = t.id
+inner join turma t on t.id = cccat.turma_id
 inner join ue on ue.id = t.ue_id
 inner join dre d on d.id = ue.dre_id
 where t.tipo_turma = 1
     and t.ano_letivo = %(ano_letivo)s
-    and coalesce(cccatn.bimestre, 0) = %(bimestre)s
     and not cccat.excluido
+    and exists (
+        select 1
+        from consolidado_conselho_classe_aluno_turma_nota cccatn
+        where cccatn.consolidado_conselho_classe_aluno_turma_id = cccat.id
+            and cccatn.bimestre = %(bimestre)s
+    )
+    and exists (
+        select 1
+        from conselho_classe_aluno cca
+        inner join conselho_classe cc on cc.id = cca.conselho_classe_id
+        inner join fechamento_turma ft on ft.id = cc.fechamento_turma_id
+        where cca.aluno_codigo = cccat.aluno_codigo
+            and ft.turma_id = cccat.turma_id
+    )
     and (
         (%(segmento)s = 'fundamental_medio' and t.modalidade_codigo in (5, 6))
         or (
