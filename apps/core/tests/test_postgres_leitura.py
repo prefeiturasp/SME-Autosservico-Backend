@@ -8,6 +8,7 @@ from urllib.parse import urlunsplit
 import psycopg
 import pytest
 
+from apps.core.postgres_leitura import STATEMENT_TIMEOUT_MS
 from apps.core.postgres_leitura import _dsn_sem_parametros_quebrados
 from apps.core.postgres_leitura import executar_consulta_leitura
 
@@ -99,6 +100,38 @@ class TestExecutarConsultaLeitura:
             executar_consulta_leitura("dsn", "select %(dre)s", params)
 
         cursor.execute.assert_called_once_with("select %(dre)s", params)
+
+    def test_conecta_com_statement_timeout(self) -> None:
+        """O PostgreSQL cancela a consulta antes do timeout do worker."""
+        cm_conexao, _ = _conexao_mock([])
+
+        with patch(
+            "apps.core.postgres_leitura.psycopg.connect",
+            return_value=cm_conexao,
+        ) as connect:
+            executar_consulta_leitura("dsn", "select 1")
+
+        assert connect.call_args.kwargs["options"] == (
+            f"-c statement_timeout={STATEMENT_TIMEOUT_MS}"
+        )
+
+    def test_consulta_cancelada_nao_e_retentada(self) -> None:
+        """Consulta lenta cancelada sobe na hora, sem nova tentativa."""
+        cm_conexao, cursor = _conexao_mock([])
+        cursor.execute.side_effect = psycopg.errors.QueryCanceled("timeout")
+
+        with (
+            patch("apps.core.postgres_leitura.time.sleep") as sleep,
+            patch(
+                "apps.core.postgres_leitura.psycopg.connect",
+                return_value=cm_conexao,
+            ) as connect,
+            pytest.raises(psycopg.errors.QueryCanceled),
+        ):
+            executar_consulta_leitura("dsn", "select 1")
+
+        assert connect.call_count == 1
+        sleep.assert_not_called()
 
 
 def _dsn(query: str = "") -> str:
