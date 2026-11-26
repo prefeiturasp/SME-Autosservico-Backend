@@ -93,6 +93,25 @@ class TestService:
         assert resultado["fechamento"] is None
         assert resultado["conselho_classe"] is None
 
+    def test_falha_de_um_bloco_nao_derruba_os_demais(self) -> None:
+        """Só o bloco que falhou vem nulo, e o contrato não é cacheado."""
+        consultas = list(_CONSULTAS_OK)
+        consultas[5] = psycopg.errors.QueryCanceled("statement_timeout")
+
+        with patch("apps.sgp.client.consultar", side_effect=consultas):
+            resultado = service.obter_metricas(_PERIODO)
+
+        assert resultado["atualizado_em"] is not None
+        assert resultado["conselho_classe"] is None
+        assert resultado["fechamento"]["processado_sucesso"] == 7530
+        assert resultado["sondagens"]["esperadas"] == 2683
+
+        with patch("apps.sgp.client.consultar") as consultar:
+            consultar.side_effect = list(_CONSULTAS_OK)
+            service.obter_metricas(_PERIODO)
+
+        assert consultar.call_count == 7
+
 
 class TestPeriodos:
     """Cobre cache e degradação das opções de período."""

@@ -1,6 +1,8 @@
 """Serviço de métricas do SGP."""
 
 import logging
+import time
+from collections.abc import Callable
 from typing import Any
 
 import psycopg
@@ -62,10 +64,35 @@ def _indisponivel(periodo: Periodo) -> dict[str, Any]:
     )
 
 
+def _coletar(
+    nome: str, coletor: Callable[[], dict[str, Any]]
+) -> dict[str, Any] | None:
+    """Coleta um bloco do contrato; em falha de banco, devolve ``None``.
+
+    Cada bloco falha sozinho: uma consulta lenta ou quebrada não derruba os
+    demais. O tempo de cada bloco vai para o log, para achar a consulta
+    lenta sem depender do traceback de worker morto.
+    """
+    inicio = time.perf_counter()
+    try:
+        bloco = coletor()
+    except psycopg.Error:
+        logger.exception("Falha ao coletar o bloco %s do SGP", nome)
+        return None
+    logger.info(
+        "Bloco %s do SGP coletado em %.2fs",
+        nome,
+        time.perf_counter() - inicio,
+    )
+    return bloco
+
+
 def obter_metricas(periodo: Periodo) -> dict[str, Any]:
     """Retorna o contrato de métricas do SGP para o período.
 
-    Só fechamento e conselho filtram por segmento e semestre.
+    Só fechamento e conselho filtram por segmento e semestre. Bloco que
+    falhar vem nulo; o contrato só é cacheado com todos os blocos, para a
+    próxima chamada tentar de novo o que faltou.
     """
     chave = _chave_cache(periodo)
     cacheado: dict[str, Any] | None = cache.get(chave)
@@ -73,21 +100,32 @@ def obter_metricas(periodo: Periodo) -> dict[str, Any]:
         return cacheado
 
     ano_letivo, bimestre = periodo.ano_letivo, periodo.bimestre
-    try:
-        contrato = _contrato(
-            periodo,
-            atualizado_em=timezone.now().isoformat(),
-            usuarios=handler.obter_usuarios(),
-            frequencias=handler.obter_frequencias(ano_letivo, bimestre),
-            sondagens=handler.obter_sondagens(ano_letivo, bimestre),
-            fechamento=handler.obter_fechamento(periodo),
-            conselho_classe=handler.obter_conselho_classe(periodo),
-        )
-    except psycopg.Error:
-        logger.exception("Falha ao coletar métricas do SGP")
+    blocos = {
+        "usuarios": _coletar("usuarios", handler.obter_usuarios),
+        "frequencias": _coletar(
+            "frequencias",
+            lambda: handler.obter_frequencias(ano_letivo, bimestre),
+        ),
+        "sondagens": _coletar(
+            "sondagens",
+            lambda: handler.obter_sondagens(ano_letivo, bimestre),
+        ),
+        "fechamento": _coletar(
+            "fechamento", lambda: handler.obter_fechamento(periodo)
+        ),
+        "conselho_classe": _coletar(
+            "conselho_classe",
+            lambda: handler.obter_conselho_classe(periodo),
+        ),
+    }
+    if all(bloco is None for bloco in blocos.values()):
         return _indisponivel(periodo)
 
-    cache.set(chave, contrato, CACHE_TTL_SEGUNDOS)
+    contrato = _contrato(
+        periodo, atualizado_em=timezone.now().isoformat(), **blocos
+    )
+    if all(bloco is not None for bloco in blocos.values()):
+        cache.set(chave, contrato, CACHE_TTL_SEGUNDOS)
     return contrato
 
 
