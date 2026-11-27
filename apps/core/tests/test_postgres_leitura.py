@@ -47,7 +47,7 @@ class TestExecutarConsultaLeitura:
             linhas = executar_consulta_leitura("dsn", "select 1", ("x",))
 
         assert linhas == [{"total": 1}]
-        cursor.execute.assert_called_with("select 1", ("x",))
+        cursor.execute.assert_called_once_with("select 1", ("x",))
 
     def test_retenta_apos_falha_de_conexao(self) -> None:
         """Uma falha transitória é retentada até obter sucesso."""
@@ -99,15 +99,15 @@ class TestExecutarConsultaLeitura:
         ):
             executar_consulta_leitura("dsn", "select %(dre)s", params)
 
-        cursor.execute.assert_called_with("select %(dre)s", params)
+        cursor.execute.assert_called_once_with("select %(dre)s", params)
 
-    def test_define_statement_timeout_antes_da_consulta(self) -> None:
+    def test_define_statement_timeout_na_transacao(self) -> None:
         """O PostgreSQL cancela a consulta antes do timeout do worker.
 
-        O timeout vai dentro da transação, não na conexão: poolers como o
-        PgBouncer recusam ``options`` na inicialização.
+        O limite vai por ``set local``: o PgBouncer recusa a conexão que
+        traz ``options`` na abertura.
         """
-        cm_conexao, cursor = _conexao_mock([])
+        cm_conexao, _ = _conexao_mock([])
 
         with patch(
             "apps.core.postgres_leitura.psycopg.connect",
@@ -116,10 +116,9 @@ class TestExecutarConsultaLeitura:
             executar_consulta_leitura("dsn", "select 1")
 
         assert "options" not in connect.call_args.kwargs
-        primeira, segunda = cursor.execute.call_args_list
-        assert "set_config('statement_timeout'" in primeira.args[0]
-        assert primeira.args[1] == (str(STATEMENT_TIMEOUT_MS),)
-        assert segunda.args == ("select 1", ())
+        cm_conexao.__enter__.return_value.execute.assert_called_once_with(
+            f"set local statement_timeout = {STATEMENT_TIMEOUT_MS}"
+        )
 
     def test_consulta_cancelada_nao_e_retentada(self) -> None:
         """Consulta lenta cancelada sobe na hora, sem nova tentativa."""
