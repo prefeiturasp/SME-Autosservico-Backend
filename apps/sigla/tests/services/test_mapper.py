@@ -46,12 +46,12 @@ class TestEscolhas:
     def test_sem_vagas_o_percentual_e_zero(self) -> None:
         bloco = mapper.mapear_escolhas(_ESCOLHAS, 0, 0)
 
-        assert bloco["percentual_vagas_preenchidas"] == 0.0
+        assert bloco["percentual_vagas_preenchidas"] == pytest.approx(0.0)
 
     def test_percentual_usa_escolhas_com_vaga(self) -> None:
         bloco = mapper.mapear_escolhas(_ESCOLHAS, 1, 32)
 
-        assert bloco["percentual_vagas_preenchidas"] == 25.0
+        assert bloco["percentual_vagas_preenchidas"] == pytest.approx(25.0)
         assert bloco["alteradas_acao_judicial"] == 1
 
 
