@@ -17,6 +17,12 @@ _BACKOFF_BASE_SEGUNDOS = 0.5
 # morre.
 STATEMENT_TIMEOUT_MS = 20_000
 
+# Aplicado dentro da transação, e não como ``options`` na conexão: poolers
+# como o PgBouncer recusam parâmetros de inicialização
+# (``unsupported startup parameter in options``). Com ``is_local = true``
+# o valor vale só para a transação da consulta.
+_DEFINIR_STATEMENT_TIMEOUT = "select set_config('statement_timeout', %s, true)"
+
 
 def _dsn_sem_parametros_quebrados(dsn: str) -> str:
     """Descarta da query string da DSN os parâmetros sem ``=``.
@@ -53,11 +59,13 @@ def executar_consulta_leitura(
                 psycopg.connect(
                     _dsn_sem_parametros_quebrados(connection_string),
                     row_factory=dict_row,
-                    options=f"-c statement_timeout={STATEMENT_TIMEOUT_MS}",
                 ) as conexao,
                 conexao.cursor() as cursor,
             ):
                 conexao.read_only = True
+                cursor.execute(
+                    _DEFINIR_STATEMENT_TIMEOUT, (str(STATEMENT_TIMEOUT_MS),)
+                )
                 cursor.execute(query, params)
                 return cursor.fetchall()
         except psycopg.errors.QueryCanceled:

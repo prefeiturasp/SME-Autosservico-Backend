@@ -47,7 +47,7 @@ class TestExecutarConsultaLeitura:
             linhas = executar_consulta_leitura("dsn", "select 1", ("x",))
 
         assert linhas == [{"total": 1}]
-        cursor.execute.assert_called_once_with("select 1", ("x",))
+        cursor.execute.assert_called_with("select 1", ("x",))
 
     def test_retenta_apos_falha_de_conexao(self) -> None:
         """Uma falha transitória é retentada até obter sucesso."""
@@ -99,11 +99,15 @@ class TestExecutarConsultaLeitura:
         ):
             executar_consulta_leitura("dsn", "select %(dre)s", params)
 
-        cursor.execute.assert_called_once_with("select %(dre)s", params)
+        cursor.execute.assert_called_with("select %(dre)s", params)
 
-    def test_conecta_com_statement_timeout(self) -> None:
-        """O PostgreSQL cancela a consulta antes do timeout do worker."""
-        cm_conexao, _ = _conexao_mock([])
+    def test_define_statement_timeout_antes_da_consulta(self) -> None:
+        """O PostgreSQL cancela a consulta antes do timeout do worker.
+
+        O timeout vai dentro da transação, não na conexão: poolers como o
+        PgBouncer recusam ``options`` na inicialização.
+        """
+        cm_conexao, cursor = _conexao_mock([])
 
         with patch(
             "apps.core.postgres_leitura.psycopg.connect",
@@ -111,9 +115,11 @@ class TestExecutarConsultaLeitura:
         ) as connect:
             executar_consulta_leitura("dsn", "select 1")
 
-        assert connect.call_args.kwargs["options"] == (
-            f"-c statement_timeout={STATEMENT_TIMEOUT_MS}"
-        )
+        assert "options" not in connect.call_args.kwargs
+        primeira, segunda = cursor.execute.call_args_list
+        assert "set_config('statement_timeout'" in primeira.args[0]
+        assert primeira.args[1] == (str(STATEMENT_TIMEOUT_MS),)
+        assert segunda.args == ("select 1", ())
 
     def test_consulta_cancelada_nao_e_retentada(self) -> None:
         """Consulta lenta cancelada sobe na hora, sem nova tentativa."""
