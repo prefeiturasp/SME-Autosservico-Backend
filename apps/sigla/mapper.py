@@ -6,9 +6,11 @@ from typing import Any
 NAO_INFORMADO = "Não informado"
 
 # "DIRETORIA REGIONAL DE EDUCACAO BUTANTA" ou "DRE BUTANTA" -> "BUTANTA",
-# a mesma chave curta que o SIGLA usa no comparativo da extração.
+# a mesma chave curta que o SIGLA usa no comparativo da extração. Os espaços
+# já chegam colapsados (um só entre palavras), então a regex usa espaço
+# literal, sem quantificadores encadeados que causam backtracking.
 _PREFIXO_DRE = re.compile(
-    r"^(DIRETORIA\s+REGIONAL\s+DE\s+EDUCA[CÇ][AÃ]O|DRE)\s*-?\s*",
+    r"^(?:DIRETORIA REGIONAL DE EDUCA[CÇ][AÃ]O|DRE)(?: ?- ?| )?",
     re.IGNORECASE,
 )
 _PARTICULAS = frozenset({"de", "do", "da", "dos", "das", "e"})
@@ -59,8 +61,9 @@ def nome_curto_dre(nome: str) -> str:
 
     DRE fora da lista conhecida sai em title case, sem acento.
     """
-    chave = _PREFIXO_DRE.sub("", " ".join(nome.split())).upper()
-    chave = re.sub(r"\s*/\s*", "/", chave)
+    chave = _PREFIXO_DRE.sub("", " ".join(nome.split())).strip().upper()
+    # "FREGUESIA / BRASILANDIA" -> "FREGUESIA/BRASILANDIA".
+    chave = "/".join(parte.strip() for parte in chave.split("/"))
     if not chave:
         return NAO_INFORMADO
     return _NOMES_DRE.get(chave, _titulo(chave))
