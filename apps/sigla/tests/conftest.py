@@ -15,9 +15,7 @@ RESPOSTAS: dict[str, list[dict[str, Any]]] = {
     queries.CONVOCACAO_STATUS: [
         {"criadas": 49, "em_andamento": 24, "finalizadas": 2}
     ],
-    queries.CANDIDATOS: [
-        {"habilitados": 13177, "convocados": 786, "lista_especifica": 2339}
-    ],
+    queries.CANDIDATOS: [{"habilitados": 13177, "convocados": 786}],
     # ``sum`` de inteiro chega como ``Decimal`` pelo psycopg.
     queries.AUTORIZACOES_PUBLICADAS: [{"total": Decimal(998)}],
     queries.ESCOLHAS_POR_SITUACAO: [

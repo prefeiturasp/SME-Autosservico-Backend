@@ -24,7 +24,7 @@ class TestCandidatos:
             "nao_realizaram_escolha": 39,
             "pendentes_escolha": 569,
             "autorizacoes_publicadas": 998,
-            "lista_especifica": 2339,
+            "nao_convocados": 12391,
         }
 
 
