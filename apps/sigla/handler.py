@@ -55,7 +55,7 @@ def obter_candidatos() -> dict[str, int]:
     return mapper.mapear_candidatos(
         parser.parse_inteiros(
             client.consultar(queries.CANDIDATOS),
-            ("habilitados", "convocados", "lista_especifica"),
+            ("habilitados", "convocados"),
         ),
         _escolhas_por_situacao(),
         _total(queries.AUTORIZACOES_PUBLICADAS),

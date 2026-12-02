@@ -36,7 +36,7 @@ class SiglaCandidatosSerializer(serializers.Serializer):
     nao_realizaram_escolha = serializers.IntegerField()
     pendentes_escolha = serializers.IntegerField()
     autorizacoes_publicadas = serializers.IntegerField()
-    lista_especifica = serializers.IntegerField()
+    nao_convocados = serializers.IntegerField()
 
 
 class SiglaVagasSerializer(serializers.Serializer):

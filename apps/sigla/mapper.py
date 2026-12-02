@@ -108,7 +108,9 @@ def mapear_candidatos(
     """Monta o bloco ``candidatos``.
 
     Pendentes = convocados menos escolha, não escolha e reconvocação, sem
-    ficar negativo (``_calcular_pendentes`` da extração do SIGLA).
+    ficar negativo (``_calcular_pendentes`` da extração do SIGLA). Não
+    convocados = habilitados que ainda não foram convocados, como no
+    indicador da extração do SIGLA.
     """
     pendentes = (
         candidatos["convocados"]
@@ -124,7 +126,7 @@ def mapear_candidatos(
         "nao_realizaram_escolha": escolhas["nao_escolha"],
         "pendentes_escolha": max(pendentes, 0),
         "autorizacoes_publicadas": autorizacoes_publicadas,
-        "lista_especifica": candidatos["lista_especifica"],
+        "nao_convocados": candidatos["habilitados"] - candidatos["convocados"],
     }
 
 

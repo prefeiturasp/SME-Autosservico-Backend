@@ -29,13 +29,11 @@ where esta_ativo
 
 # --- MS-Candidatos --------------------------------------------------------
 
-# Lista específica = listas paralelas à GERAL (PCD e NNA).
+# "Não convocados" sai daqui no mapper (habilitados menos convocados).
 CANDIDATOS = """
 select
     count(*) as habilitados,
-    count(*) filter (where foi_convocado) as convocados,
-    count(*) filter (where categoria_efetiva in ('PCD', 'NNA'))
-        as lista_especifica
+    count(*) filter (where foi_convocado) as convocados
 from candidatos_concursocandidato
 """
 
