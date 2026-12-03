@@ -34,12 +34,18 @@ class TestCandidatos:
         candidatos = {
             "habilitados": 20,
             "convocados": 10,
-            "lista_especifica": 2,
         }
 
         bloco = mapper.mapear_candidatos(candidatos, _ESCOLHAS, 0)
 
         assert bloco["pendentes_escolha"] == 0
+
+    def test_nao_convocados_sao_habilitados_menos_convocados(self) -> None:
+        candidatos = {"habilitados": 13177, "convocados": 786}
+
+        bloco = mapper.mapear_candidatos(candidatos, _ESCOLHAS, 0)
+
+        assert bloco["nao_convocados"] == 12391
 
 
 class TestEscolhas:
