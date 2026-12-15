@@ -226,6 +226,16 @@ class TestHandler:
         }
         assert bloco["acessos_hoje"]["valor"] == 2
 
+    def test_usuarios_nao_dependem_do_last_login(self) -> None:
+        """O login pela API do SIG-Escola não preenche ``last_login``.
+
+        Só o admin do Django preenche, então o campo não serve para contar
+        usuários com acesso nem para achar os logins no auditlog.
+        """
+        assert "is_active" in queries.USUARIOS_ACESSO_ATIVO
+        assert "last_login" not in queries.USUARIOS_ACESSO_ATIVO
+        assert '"password"' in queries.USUARIOS_LOGINS
+
     def test_plano_anual_usa_o_filtro(self) -> None:
         """A consulta de PAA recebe o filtro inteiro."""
         with patch("apps.sigescola.client.consultar") as consultar:
