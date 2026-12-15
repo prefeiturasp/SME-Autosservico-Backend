@@ -65,7 +65,7 @@ class SigEscolaOpcoesSerializer(serializers.Serializer):
 
 
 class SigEscolaComAcessoAtivoSerializer(serializers.Serializer):
-    """Usuários que já logaram e os cadastrados nos últimos 30 dias."""
+    """Usuários com cadastro ativo e os cadastrados nos últimos 30 dias."""
 
     valor = serializers.IntegerField()
     variacao_30_dias = serializers.IntegerField()

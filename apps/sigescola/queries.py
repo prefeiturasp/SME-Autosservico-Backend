@@ -55,21 +55,26 @@ where u.dre_id = %(dre)s::text
 order by u.nome
 """
 
-# Fotografia global, sem filtro. total = já logaram (regra do SGP);
+# Fotografia global, sem filtro. total = cadastros ativos. O login pela API
+# do SIG-Escola (JWT) não preenche ``last_login``, só o admin do Django
+# preenche, então "já logaram" contava apenas a equipe administrativa.
 # novos_30_dias = cadastrados nos últimos 30 dias (regra do SERAp
 # Estudantes), para o texto "N novos nos últimos 30 dias".
 USUARIOS_ACESSO_ATIVO = """
 select
-    count(*) filter (where last_login is not null) as total,
+    count(*) filter (where is_active) as total,
     count(*) filter (where date_joined >= now() - interval '30 days')
         as novos_30_dias
 from users_user
 """
 
-# Log de login: o auditlog grava cada atualização de ``last_login`` em
-# ``users.user``. Hoje: usuários únicos e acessos. Nos 30 dias anteriores a
-# hoje: pares (usuário, dia) e acessos, para as médias diárias. Fotografia
-# global, sem filtro.
+# Log de login: a cada login pela API o SIG-Escola regrava a senha do
+# usuário, e o auditlog registra a alteração de ``password`` em
+# ``users.user``; o login pelo admin do Django registra ``last_login``.
+# Trocas de senha feitas pelo próprio usuário entram na conta. Hoje:
+# usuários únicos e acessos. Nos 30 dias anteriores a hoje: pares
+# (usuário, dia) e acessos, para as médias diárias. Fotografia global, sem
+# filtro.
 USUARIOS_LOGINS = """
 with logins as (
     select l.object_pk as usuario, l."timestamp" as momento
@@ -79,7 +84,10 @@ with logins as (
         and ct.model = 'user'
         and l.action = 1
         and l."timestamp" >= current_date - interval '30 days'
-        and strpos(l.changes::text, '"last_login"') > 0
+        and (
+            strpos(l.changes::text, '"password"') > 0
+            or strpos(l.changes::text, '"last_login"') > 0
+        )
 )
 select
     count(distinct usuario) filter (where momento >= current_date)
