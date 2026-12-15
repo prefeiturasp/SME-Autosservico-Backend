@@ -101,8 +101,12 @@ class TestExecutarConsultaLeitura:
 
         cursor.execute.assert_called_once_with("select %(dre)s", params)
 
-    def test_conecta_com_statement_timeout(self) -> None:
-        """O PostgreSQL cancela a consulta antes do timeout do worker."""
+    def test_define_statement_timeout_na_transacao(self) -> None:
+        """O PostgreSQL cancela a consulta antes do timeout do worker.
+
+        O limite vai por ``set local``: o PgBouncer recusa a conexão que
+        traz ``options`` na abertura.
+        """
         cm_conexao, _ = _conexao_mock([])
 
         with patch(
@@ -111,8 +115,9 @@ class TestExecutarConsultaLeitura:
         ) as connect:
             executar_consulta_leitura("dsn", "select 1")
 
-        assert connect.call_args.kwargs["options"] == (
-            f"-c statement_timeout={STATEMENT_TIMEOUT_MS}"
+        assert "options" not in connect.call_args.kwargs
+        cm_conexao.__enter__.return_value.execute.assert_called_once_with(
+            f"set local statement_timeout = {STATEMENT_TIMEOUT_MS}"
         )
 
     def test_consulta_cancelada_nao_e_retentada(self) -> None:
