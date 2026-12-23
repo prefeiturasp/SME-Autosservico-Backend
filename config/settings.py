@@ -91,6 +91,7 @@ LOCAL_APPS = [
     "apps.role_agroecologico",
     "apps.bensfisicos",
     "apps.limpeza",
+    "apps.conectaformacao",
     "apps.sigla",
 ]
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -203,6 +204,11 @@ BENS_FISICOS_DSN = env("BENS_FISICOS_DSN", default="")
 # Connection string somente-leitura do banco do Limpeza (métricas de
 # ocorrências, boletins de medição e contratos).
 LIMPEZA_DSN = env("LIMPEZA_DSN", default="")
+
+# Connection string somente-leitura do banco do Conecta Formação (métricas
+# de usuários, propostas e inscrições). O servidor só aceita a conexão com
+# ``sslmode=disable``.
+CONECTA_FORMACAO_DSN = env("CONECTA_FORMACAO_DSN", default="")
 
 # Connection string somente-leitura do banco do SIGLA (db_sigla). Os
 # microsserviços do SIGLA gravam todos no mesmo banco, então uma conexão
